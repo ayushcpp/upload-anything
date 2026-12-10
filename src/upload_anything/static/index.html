@@ -3,32 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Upload Anything</title>
+    <meta name="theme-color" content="#000000" />
+    <title>Upload</title>
     <link rel="stylesheet" href="/static/style.css" />
   </head>
   <body>
     <main>
-      <header>
-        <h1>Upload Anything</h1>
-        <p id="server-status" class="muted">Connecting…</p>
-      </header>
+      <input id="file-input" class="visually-hidden" type="file" multiple />
+      <label id="dropzone" class="dropzone" for="file-input">
+        <span class="dropzone-badge">
+          <svg class="dropzone-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="M6 11l6-6 6 6" />
+          </svg>
+        </span>
+        <span class="dropzone-title">Upload files</span>
+        <span id="dropzone-hint" class="dropzone-hint">Any file, any type</span>
+        <span class="dropzone-button">Choose files</span>
+      </label>
 
-      <section class="picker">
-        <label class="button" for="file-input">Choose files</label>
-        <input id="file-input" type="file" multiple hidden />
-        <p class="muted">Files are sent one at a time to this machine.</p>
-      </section>
-
-      <section>
-        <h2>This session</h2>
+      <section id="queue-section" hidden>
+        <h2>Sending <span id="queue-count" class="count"></span></h2>
         <ul id="queue" class="file-list"></ul>
-        <p id="queue-empty" class="muted">Nothing sent yet.</p>
       </section>
 
       <section>
-        <h2>On the machine</h2>
+        <h2>On the machine <span id="stored-count" class="count"></span></h2>
         <ul id="stored" class="file-list"></ul>
-        <p id="stored-empty" class="muted">The upload folder is empty.</p>
+        <p id="stored-empty" class="empty">Nothing here yet.</p>
       </section>
     </main>
 

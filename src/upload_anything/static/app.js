@@ -1,11 +1,14 @@
 "use strict";
 
 const fileInput = document.getElementById("file-input");
+const dropzone = document.getElementById("dropzone");
+const dropzoneHint = document.getElementById("dropzone-hint");
+const queueSection = document.getElementById("queue-section");
 const queueList = document.getElementById("queue");
-const queueEmpty = document.getElementById("queue-empty");
+const queueCount = document.getElementById("queue-count");
 const storedList = document.getElementById("stored");
+const storedCount = document.getElementById("stored-count");
 const storedEmpty = document.getElementById("stored-empty");
-const serverStatus = document.getElementById("server-status");
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 
@@ -44,15 +47,23 @@ function createFileItem(name, detailText) {
   return { item, detailElement };
 }
 
-async function refreshServerStatus() {
+function createProgressBar() {
+  const track = document.createElement("div");
+  const fill = document.createElement("div");
+  track.className = "progress-track";
+  fill.className = "progress-fill";
+  track.append(fill);
+  return { track, fill };
+}
+
+async function loadUploadLimit() {
   try {
     const response = await fetch("/api/status");
     const status = await response.json();
     maxUploadBytes = status.max_upload_bytes;
-    serverStatus.textContent =
-      `Connected to ${status.hostname} · ${formatSize(status.free_bytes)} free`;
+    dropzoneHint.textContent = `Any file, up to ${formatSize(maxUploadBytes)} each`;
   } catch {
-    serverStatus.textContent = "Cannot reach the machine.";
+    // Without the limit the page still works: the server enforces it anyway.
   }
 }
 
@@ -67,13 +78,11 @@ async function refreshStoredFiles() {
   storedList.replaceChildren(
     ...files.map((file) => createFileItem(file.name, formatSize(file.size)).item),
   );
+  storedCount.textContent = files.length > 0 ? files.length : "";
   storedEmpty.hidden = files.length > 0;
 }
 
 function describeFailure(request) {
-  if (request.status === 0) {
-    return "Connection lost";
-  }
   try {
     return JSON.parse(request.responseText).detail;
   } catch {
@@ -103,49 +112,68 @@ function sendFile(file, onProgress) {
   });
 }
 
-async function uploadOne(file, detailElement, progressBar) {
-  detailElement.textContent = "Sending…";
+async function uploadOne(file, detailElement, progress) {
+  detailElement.textContent = "0%";
   try {
     const stored = await sendFile(file, (fraction) => {
-      progressBar.value = fraction;
+      progress.fill.style.width = `${fraction * 100}%`;
       detailElement.textContent = `${Math.round(fraction * 100)}%`;
     });
-    detailElement.textContent = `Sent · ${formatSize(stored.size)}`;
+    detailElement.textContent = `✓ ${formatSize(stored.size)}`;
     detailElement.classList.add("done");
   } catch (error) {
     detailElement.textContent = error.message;
     detailElement.classList.add("failed");
   }
-  progressBar.remove();
-  await Promise.all([refreshStoredFiles(), refreshServerStatus()]);
+  progress.track.remove();
+  await refreshStoredFiles();
 }
 
 function queueFile(file) {
-  const { item, detailElement } = createFileItem(file.name, "Waiting…");
+  const { item, detailElement } = createFileItem(file.name, "Waiting");
   queueList.prepend(item);
-  queueEmpty.hidden = true;
+  queueSection.hidden = false;
+  queueCount.textContent = queueList.children.length;
 
   if (file.size > maxUploadBytes) {
-    detailElement.textContent = `Too large (limit ${formatSize(maxUploadBytes)})`;
+    detailElement.textContent = `Too large · limit ${formatSize(maxUploadBytes)}`;
     detailElement.classList.add("failed");
     return;
   }
 
-  const progressBar = document.createElement("progress");
-  progressBar.max = 1;
-  progressBar.value = 0;
-  item.append(progressBar);
+  const progress = createProgressBar();
+  item.append(progress.track);
+  uploadChain = uploadChain.then(() => uploadOne(file, detailElement, progress));
+}
 
-  uploadChain = uploadChain.then(() => uploadOne(file, detailElement, progressBar));
+function queueFiles(files) {
+  for (const file of files) {
+    queueFile(file);
+  }
 }
 
 fileInput.addEventListener("change", () => {
-  for (const file of fileInput.files) {
-    queueFile(file);
-  }
+  queueFiles(fileInput.files);
   // Clear the selection so picking the same file again still fires "change".
   fileInput.value = "";
 });
 
-refreshServerStatus();
+// Drag and drop, for when the page is opened on a computer.
+for (const eventName of ["dragenter", "dragover"]) {
+  dropzone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropzone.classList.add("dragging");
+  });
+}
+for (const eventName of ["dragleave", "drop"]) {
+  dropzone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropzone.classList.remove("dragging");
+  });
+}
+dropzone.addEventListener("drop", (event) => {
+  queueFiles(event.dataTransfer.files);
+});
+
+loadUploadLimit();
 refreshStoredFiles();

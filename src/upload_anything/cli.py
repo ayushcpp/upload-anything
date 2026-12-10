@@ -54,7 +54,7 @@ def print_link(url: str, settings: Settings, reachable_from_network: bool) -> No
         print()
         return
 
-    print("  Open the link on your phone (same network), or scan:")
+    print("  Scan:")
     print()
     qr = qrcode.QRCode(border=2)
     qr.add_data(url)

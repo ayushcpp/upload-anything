@@ -24,7 +24,7 @@ def test_index_page_is_served(client: TestClient) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "Upload Anything" in response.text
+    assert 'id="file-input"' in response.text
 
 
 def test_static_assets_are_served(client: TestClient) -> None:
